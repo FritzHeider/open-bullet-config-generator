@@ -1,24 +1,24 @@
 {
   "manifest_version": 3,
   "name": "OpenBullet 2 Config Generator",
-  "version": "1.0",
-  "description": "A Chrome extension to generate OpenBullet 2 configs by recording network activity.",
+  "version": "1.0.0",
+  "description": "Generate OpenBullet 2 configs by recording live network traffic, importing HAR files, and syncing with Supabase.",
   "permissions": [
+    "activeTab",
+    "storage",
+    "cookies",
     "webRequest",
     "declarativeNetRequest",
-    "cookies",
-    "storage",
-    "activeTab",
+    "scripting",
     "offscreen"
   ],
   "host_permissions": [
-    "https://*/*",
-    "http://*/*"
+    "<all_urls>"
   ],
   "background": {
-  "service_worker": "background.js",
-  "type": "module"
-},
+    "service_worker": "background.js",
+    "type": "module"
+  },
   "action": {
     "default_popup": "popup/popup.html",
     "default_icon": {
@@ -45,7 +45,7 @@
         "default": "Ctrl+Shift+R",
         "mac": "Command+Shift+R"
       },
-      "description": "Start recording network requests"
+      "description": "Start recording network traffic"
     },
     "stop_recording": {
       "suggested_key": {
@@ -54,5 +54,11 @@
       },
       "description": "Stop recording and generate config"
     }
-  }
+  },
+  "web_accessible_resources": [
+    {
+      "resources": ["popup/styles.css", "icons/*"],
+      "matches": ["<all_urls>"]
+    }
+  ]
 }

@@ -1,3 +1,4 @@
+<!-- popup.html - Tabbed Layout with Builder, Capture, Preview, and Config Manager -->
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -5,26 +6,81 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>OpenBullet Config Generator</title>
   <link rel="stylesheet" href="styles.css">
-    <style>
-    /* Ensures the popup has a proper width */
+  <style>
     body {
-      min-width: 350px; /* Adjust width as needed */
-      min-height: 200px;
+      min-width: 360px;
+      min-height: 360px;
+      font-family: sans-serif;
+      background: #111;
+      color: #f1f1f1;
+      padding: 1rem;
+    }
+    .button-group button {
+      margin: 0.25rem;
+      padding: 0.5rem 1rem;
+      background-color: #333;
+      color: #fff;
+      border: none;
+      cursor: pointer;
+      border-radius: 4px;
+    }
+    .button-group button:hover {
+      background-color: #555;
+    }
+    .status-message {
+      margin: 0.5rem 0;
+      color: #0f0;
+      font-size: 0.9rem;
+    }
+    pre#preview {
+      white-space: pre-wrap;
+      word-break: break-word;
+      max-height: 300px;
+      overflow-y: auto;
+      margin-top: 1rem;
+      border-top: 1px solid #444;
+      padding-top: 0.5rem;
+      background-color: #1a1a1a;
+      padding: 0.5rem;
+      border-radius: 4px;
     }
   </style>
 </head>
 <body>
   <h2>OpenBullet Config Generator</h2>
-  
-  <!-- Status Message -->
-  <div id="statusMessage" class="status-message" aria-live="polite"></div>
-  
-  <!-- Button Group -->
-  <div class="button-group">
-    <button id="start">Start Recording</button>
-    <button id="stop">Stop Recording</button>
-    <button id="generate">Generate Config</button>
-  </div>
+
+  <nav class="tab-bar">
+    <button class="tab active" data-tab="capture">Capture</button>
+    <button class="tab" data-tab="builder">Builder</button>
+    <button class="tab" data-tab="preview">Preview</button>
+    <button class="tab" data-tab="configs">Configs</button>
+  </nav>
+
+  <section id="capture" class="tab-content active">
+    <div class="button-group">
+      <button id="start" type="button">Start Recording</button>
+      <button id="stop" type="button" disabled>Stop Recording</button>
+      <button id="generate" type="button">Generate Config</button>
+      <button id="download" type="button" style="float: right">Download</button>
+    </div>
+    <div id="statusMessage" class="status-message" aria-live="polite"></div>
+  </section>
+
+  <section id="builder" class="tab-content">
+    <div id="builder-ui">
+      <p>Use the form below to manually construct a config block:</p>
+      <!-- Injected by popup.js -->
+    </div>
+  </section>
+
+  <section id="preview" class="tab-content">
+    <pre id="preview"></pre>
+  </section>
+
+  <section id="configs" class="tab-content">
+    <p>Load and manage your saved configs:</p>
+    <!-- Dynamic list from popup.js -->
+  </section>
 
   <script src="popup.js"></script>
 </body>

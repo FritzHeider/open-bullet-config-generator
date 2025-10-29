@@ -1,84 +1,66 @@
+// content.js - Token Extractor with DOM, Script, Inline & Global Scope Awareness
 (() => {
+  const tokenRegexInline = /window\.(\w+)\s*=\s*["']([^"']+)["']/g;
+  const tokenRegexScript = /['"](csrf_token|auth_token|session|access_token|jwt|token|bearer)['"]\s*:\s*['"]([^'"]+)['"]/g;
+  const tokenKeywords = ["csrf", "auth", "token", "session", "jwt", "access"];
+
   function extractTokens() {
     const tokens = {};
 
     try {
-      // ✅ Extract from hidden input fields
-      document.querySelectorAll('input[type="hidden"]').forEach((input) => {
-        if (input.name && input.value) {
-          tokens[input.name] = input.value;
-        }
+      // 🔍 Hidden inputs
+      document.querySelectorAll('input[type="hidden"]').forEach(input => {
+        if (input.name && input.value) tokens[input.name] = input.value;
       });
 
-      // ✅ Extract from meta tags
-      document.querySelectorAll('meta[name]').forEach((meta) => {
+      // 🔍 Meta tags
+      document.querySelectorAll('meta[name]').forEach(meta => {
         const name = meta.getAttribute("name");
         const content = meta.getAttribute("content");
         if (name && content) tokens[name] = content;
       });
 
-      // ✅ Extract from inline JavaScript variables (window.token = "xyz")
-      const scriptMatches = document.body.innerHTML.match(/window\.(\w+)\s*=\s*["'](.*?)["']/g);
-      if (scriptMatches) {
-        scriptMatches.forEach((match) => {
-          const matchData = match.match(/window\.(\w+)\s*=\s*["'](.*?)["']/);
-          if (matchData && matchData[1] && matchData[2]) {
-            tokens[matchData[1]] = matchData[2];
-          }
-        });
+      // 🔍 Inline window.* variables
+      const html = document.body.innerHTML;
+      let match;
+      while ((match = tokenRegexInline.exec(html))) {
+        const [, key, value] = match;
+        if (key && value) tokens[key] = value;
       }
 
-      // ✅ Extract from JSON-like JavaScript objects
-      document.querySelectorAll("script").forEach((script) => {
-        if (script.textContent.includes("csrf") || script.textContent.includes("auth")) {
+      // 🔍 Token-like keys from inline scripts
+      document.querySelectorAll("script").forEach(script => {
+        let match;
+        while ((match = tokenRegexScript.exec(script.textContent))) {
+          tokens[match[1]] = match[2];
+        }
+      });
+
+      // 🔍 Global window.* object inspection
+      Object.keys(window).forEach(key => {
+        if (tokenKeywords.some(kw => key.toLowerCase().includes(kw))) {
           try {
-            const tokenMatches = script.textContent.match(/(['"])(csrf_token|auth_token|session|access_token|jwt|token|bearer)\1\s*:\s*['"]([^'"]+)['"]/g);
-            if (tokenMatches) {
-              tokenMatches.forEach((match) => {
-                const tokenData = match.match(/(['"])(\w+)\1\s*:\s*['"]([^'"]+)['"]/);
-                if (tokenData && tokenData[2] && tokenData[3]) {
-                  tokens[tokenData[2]] = tokenData[3];
-                }
-              });
-            }
-          } catch (e) {
-            console.warn("Error parsing inline script for tokens:", e);
+            const val = window[key];
+            if (typeof val === "string" && val.length > 10) tokens[key] = val;
+          } catch (err) {
+            console.warn(`Cannot access window.${key}`, err);
           }
         }
       });
 
-      // ✅ Extract from the global `window` object dynamically
-      const potentialKeys = ["csrf", "auth", "token", "session", "jwt", "access"];
-      Object.keys(window).forEach((key) => {
-        if (potentialKeys.some((keyword) => key.toLowerCase().includes(keyword))) {
-          try {
-            const value = window[key];
-            if (typeof value === "string" && value.length > 10) {
-              tokens[key] = value;
-            }
-          } catch (e) {
-            console.warn(`Cannot access window.${key}:`, e);
-          }
-        }
-      });
-
-      // ✅ Log extracted tokens (for debugging)
-      console.log("Extracted Tokens:", tokens);
-
-      // ✅ Send extracted data to background.js
-      chrome.runtime.sendMessage({ action: "extractedTokens", tokens });
+      if (Object.keys(tokens).length) {
+        console.log("🧠 Extracted Tokens:", tokens);
+        chrome.runtime.sendMessage({ action: "extractedTokens", tokens });
+      }
     } catch (error) {
-      console.error("Token extraction failed:", error);
+      console.error("❌ Token extraction failed:", error);
     }
   }
 
-  // 🔄 Handle dynamically loaded content (SPAs, AJAX)
-  const observer = new MutationObserver(() => {
-    extractTokens();
-  });
-
+  // React to DOM changes (AJAX/SPA)
+  const observer = new MutationObserver(() => extractTokens());
   observer.observe(document.body, { childList: true, subtree: true });
 
-  // Run extraction when the page loads
+  // Initial token pass
   extractTokens();
 })();

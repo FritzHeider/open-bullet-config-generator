@@ -1,56 +1,88 @@
-export function generateConfig(requests) {
+// generateConfig.js - OB2 LoliScript Generator with Toggleable Capture/Parse Logic
+
+export function generateConfig(requests, options = { includeCapture: true, includeParseHint: true }) {
   try {
-    let config = "";
+    if (!Array.isArray(requests) || requests.length === 0) return "";
 
-    requests.forEach((request, index) => {
-      try {
-        if (!request.url || !request.method) return;
+    const blocks = requests.map((request, index) => {
+      if (!request.url || !request.method) return null;
 
-        // 📝 Start building the request block
-        config += `REQUEST ${request.method} "${request.url}" AutoRedirect=FALSE\n`;
+      const lines = [`# REQUEST BLOCK ${index + 1}`];
+      lines.push(`REQUEST ${request.method.toUpperCase()} "${sanitize(request.url)}" AutoRedirect=FALSE`);
 
-        // 🔄 Handle GET parameters properly
-        if (request.method === "GET" && request.url.includes("?")) {
-          config += `  QUERY_PARAMS "${request.url.split("?")[1]}"\n`;
-        }
-
-        // 🔥 Handle POST body
-        if (request.method === "POST" && request.body) {
-          config += `  CONTENT "${request.body.replace(/\n/g, "")}"\n`; // Ensures no newlines in content
-        }
-
-        // 🏷️ Detect and set Content-Type dynamically
-        const contentTypeHeader = request.headers?.find((header) =>
-          header.name.toLowerCase() === "content-type"
-        );
-        const contentType = contentTypeHeader ? contentTypeHeader.value : "application/x-www-form-urlencoded";
-        config += `  CONTENTTYPE "${contentType}"\n`;
-
-        // 🍪 Add Cookies if available
-        if (request.cookies?.length) {
-          request.cookies.forEach((cookie) => {
-            config += `  COOKIE "${cookie.name}: ${cookie.value}"\n`;
-          });
-        }
-
-        // 📨 Add Headers (excluding unnecessary ones)
-        if (request.headers?.length) {
-          request.headers
-            .filter(header => !["content-length", "host"].includes(header.name.toLowerCase())) // Exclude some headers
-            .forEach((header) => {
-              config += `  HEADER "${header.name}: ${header.value}"\n`;
-            });
-        }
-
-        config += "\n"; // Separate requests with a newline
-      } catch (err) {
-        console.error(`Error processing request #${index}:`, err);
+      if (request.method.toUpperCase() === "GET" && request.url.includes("?")) {
+        const query = request.url.split("?")[1];
+        lines.push(`  QUERY_PARAMS "${sanitize(query)}"`);
       }
+
+      if (request.method.toUpperCase() === "POST" && request.body) {
+        lines.push(`  CONTENT "${sanitize(request.body)}"`);
+      }
+
+      const contentType = request.headers?.find(h => h.name?.toLowerCase() === "content-type")?.value;
+      lines.push(`  CONTENTTYPE "${sanitize(contentType || 'application/x-www-form-urlencoded')}"`);
+
+      const tokenPatterns = [/csrf/i, /auth/i, /bearer/i, /token/i];
+      const tokenComments = new Set();
+      const foundTokens = new Set();
+
+      const bodyMatches = (request.body || "").match(/([a-zA-Z0-9_]*token[a-zA-Z0-9_]*)=([^&\s"]+)/gi);
+      if (bodyMatches) {
+        bodyMatches.forEach(tokenStr => {
+          const [name] = tokenStr.split("=");
+          tokenComments.add(name);
+          foundTokens.add(name);
+        });
+      }
+
+      request.cookies?.forEach(({ name }) => {
+        if (tokenPatterns.some(p => p.test(name))) {
+          tokenComments.add(name);
+          foundTokens.add(name);
+        }
+      });
+
+      if (tokenComments.size > 0) {
+        lines.push(`# 🔒 Token fields detected:`);
+        tokenComments.forEach(name => lines.push(`# - ${name}`));
+      }
+
+      request.cookies?.forEach(({ name, value }) => {
+        if (name && value) lines.push(`  COOKIE "${sanitize(name)}: ${sanitize(value)}"`);
+      });
+
+      request.headers?.filter(h => h.name && !["content-length", "host"].includes(h.name.toLowerCase()))
+        .forEach(({ name, value }) => {
+          if (name && value) lines.push(`  HEADER "${sanitize(name)}: ${sanitize(value)}"`);
+        });
+
+      if (options.includeCapture && foundTokens.size > 0) {
+        lines.push(`# 📥 Suggested CAPTURE blocks:`);
+        foundTokens.forEach(token => {
+          lines.push(`CAPTURE ${token.toUpperCase()} = REGEX(input, "${token}=([^\"&]+)")`);
+        });
+      }
+
+      if (options.includeParseHint) {
+        lines.push(`# 🧩 Insert custom PARSE blocks if needed`);
+        lines.push(`# PARSE result = JSON("path.to.value")`);
+      }
+
+      return lines.join("\n");
     });
 
-    return config.trim(); // Removes trailing newline
-  } catch (error) {
-    console.error("Fatal error generating OpenBullet config:", error);
+    return blocks.filter(Boolean).join("\n\n").trim();
+  } catch (err) {
+    console.error("❌ Error in generateConfig:", err);
     return "";
   }
+}
+
+function sanitize(str) {
+  return String(str || "")
+    .replace(/\\/g, "\\\\")
+    .replace(/"/g, '\\"')
+    .replace(/[\n\r]+/g, " ")
+    .replace(/[\t]+/g, " ")
+    .trim();
 }
